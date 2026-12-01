@@ -15,6 +15,7 @@ use ptr_hash::{
 use rand::{Rng, RngExt, rng};
 use rayon::iter::IntoParallelIterator;
 use serde::Serialize;
+// FIXME: Restrict experimental benchmark/evaluation key types and hasher paths to u32/Murmur32.
 
 /// Experiments:
 /// 1. bucket sizes & evictions during construction

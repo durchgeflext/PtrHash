@@ -7,6 +7,7 @@ use std::hint::black_box;
 
 use super::*;
 use crate::util::generate_keys64;
+// FIXME: Replace generic u64/string test coverage with u32/Murmur32 tests.
 
 /// Construct the MPHF and test all keys are mapped to unique indices.
 #[test]

@@ -305,12 +305,14 @@ impl Default for PtrHashParams<Linear> {
 /// Use as [`FastPtrHash::<Hasher, _>::new(&keys, PtrHashParams::default_fast())`].
 pub type FastPtrHash<Hx = hash::FastIntHash, Key = u64> =
     PtrHash<Key, bucket_fn::Linear, Vec<u32>, Hx, Vec<u8>, true, false>;
+// FIXME: Use u32 as the only key type and Murmur32 as the only default hasher.
 
 /// Default variant: a minimal PHF that returns values in `[0, n)`. 3.0 bits/key.
 ///
 /// Use as [`<DefaultPtrHash<Hasher>>::new(&keys, PtrHashParams::default())`].
 pub type DefaultPtrHash<Hx = hash::FastIntHash, Key = u64> =
     PtrHash<Key, bucket_fn::Linear, Vec<u32>, Hx, Vec<u8>, true, true>;
+// FIXME: Change this default key type from u64 to u32.
 
 /// Variant for large data sets with multi-threaded construction. 2.15 bits/key.
 ///
@@ -325,13 +327,16 @@ pub type DefaultPtrHash<Hx = hash::FastIntHash, Key = u64> =
 #[cfg(feature = "elias-fano")]
 pub type CompactPtrHash<Hx = hash::FastIntHash, Key = u64> =
     PtrHash<Key, bucket_fn::CubicEps, pack::EliasFano, Hx, Vec<u8>, false, true>;
+// FIXME: Restrict CompactPtrHash to u32 keys and Murmur32.
 #[cfg(not(feature = "elias-fano"))]
 pub type CompactPtrHash<Hx = hash::FastIntHash, Key = u64> =
     PtrHash<Key, bucket_fn::CubicEps, Vec<u32>, Hx, Vec<u8>, false, true>;
+// FIXME: Restrict fallback CompactPtrHash to u32 keys and Murmur32.
 
 /// Trait that keys must satisfy.
 pub trait KeyT: Send + Sync + std::hash::Hash {}
 impl<T: Send + Sync + std::hash::Hash + ?Sized> KeyT for T {}
+// TODO: Replace this blanket KeyT implementation with a u32-only key contract.
 
 /// A parallel iterator over keys.
 #[cfg(feature = "rayon")]
@@ -382,6 +387,7 @@ type PilotHash = u64;
 #[derive(Clone, MemSize)]
 pub struct PtrHash<
     Key: KeyT + ?Sized = u64,
+    // FIXME: Remove the generic key parameter; make PtrHash<Key=u32>.
     BF: BucketFn = bucket_fn::Linear,
     F: Packed = Vec<u32>,
     Hx: KeyHasher<Key> = hash::FastIntHash,
@@ -480,6 +486,7 @@ impl<
     const SINGLE_PART: bool,
     const REMAP: bool,
 > PtrHash<Key, BF, F, Hx, Vec<u8>, SINGLE_PART, REMAP>
+// TODO: Replace this generic construction implementation with u32-only construction.
 {
     /// Create a new PtrHash instance from the given keys.
     ///
@@ -528,6 +535,7 @@ impl<
     const SINGLE_PART: bool,
     const REMAP: bool,
 > PtrHash<Key, BF, F, Hx, Vec<u8>, SINGLE_PART, REMAP>
+// FIXME: Remove unsized-generic construction/query support for u32-only keys.
 {
     /// Same as `new` above, but takes a `ParallelIterator` over keys instead of a slice.
     ///

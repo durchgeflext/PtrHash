@@ -48,6 +48,7 @@ pub(crate) fn log_duration(name: &str, start: Timer) -> Timer {
 }
 
 pub fn generate_keys64(n: usize) -> Vec<u64> {
+    // FIXME: Remove 64-bit key generation from a u32-only project.
     // TODO: Deterministic key generation.
     let start = Timer::start();
     let keys = loop {
@@ -85,6 +86,7 @@ pub fn generate_keys64(n: usize) -> Vec<u64> {
 }
 
 pub fn generate_keys32(n: usize) -> Vec<u32> {
+    // TODO: Keep this key generator as the only key generator.
     // TODO: Deterministic key generation.
     let start = Timer::start();
     let keys = loop {

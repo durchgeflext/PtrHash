@@ -76,6 +76,7 @@ pub trait KeyHasher<Key: ?Sized>: Clone + Sync {
     type H: Hash;
     fn hash(x: &Key, seed: u64) -> Self::H;
 }
+// FIXME: For 32-bit-only PtrHash, restrict KeyHasher implementations to u32/Murmur32.
 
 /// All external hashers work.
 impl<Key: KeyT + ?Sized, H: core::hash::Hasher + Default + Clone + Sync> KeyHasher<Key> for H {
@@ -174,6 +175,7 @@ pub struct GxInt;
 #[cfg_attr(feature = "epserde", derive(epserde::prelude::Epserde))]
 #[derive(Clone)]
 pub struct Murmur32;
+// FIXME: Keep only Murmur32 and remove the generic integer/string hasher implementations below.
 
 /// xxHash32 hashing for `u32` keys.
 #[cfg_attr(feature = "epserde", derive(epserde::prelude::Epserde))]
@@ -223,8 +225,10 @@ macro_rules! int_hashers {
     };
 }
 int_hashers!(u8, u16, u32, u64, usize, i8, i16, i32, i64, isize);
+// FIXME: Remove this integer-type macro and its u8/u16/u32/u64/usize/i* implementations for u32-only support.
 
 impl KeyHasher<u32> for Murmur32 {
+    // TODO: This is the retained 32-bit Murmur implementation; keep/adjust only u32 seed/input types.
     type H = u64;
 
     //https://github.com/aappleby/smhasher/blob/master/src/MurmurHash3.cpp

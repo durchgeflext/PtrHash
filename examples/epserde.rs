@@ -5,6 +5,7 @@
 
 use epserde::prelude::*;
 use ptr_hash::{PtrHash, PtrHashParams};
+// FIXME: Change this serialized example from u64/Xxh3 to u32/Murmur32.
 
 /// XXH3 version since the default FxHash does not implement the epserde traits.
 type PtrHashXxh3 =

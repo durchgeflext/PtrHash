@@ -5,6 +5,7 @@
 
 use ptr_hash::{PtrHash, PtrHashParams, Sharding, bucket_fn::Linear, hash::Gx, pack::EliasFano};
 use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
+// FIXME: Remove string-key example support when restricting the project to u32 keys.
 
 fn main() {
     env_logger::init();

@@ -10,6 +10,7 @@ use ptr_hash::{
     util::generate_keys64,
 };
 use std::hint::black_box;
+// FIXME: Restrict large benchmark to u32 keys and Murmur32.
 
 fn time<T>(n: usize, f: impl FnOnce() -> T) -> (f64, T) {
     let start = std::time::Instant::now();
