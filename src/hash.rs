@@ -54,20 +54,9 @@ impl Hash for u32 {
 }
 
 /// Wrapper trait for various hash functions.
-pub trait KeyHasher<Key: ?Sized>: Clone + Sync {
+pub trait KeyHasher<Key>: Clone + Sync {
     type H: Hash;
     fn hash(x: &Key, seed: u32) -> Self::H;
-}
-
-/// All external hashers work.
-impl<Key: KeyT + ?Sized, H: core::hash::Hasher + Default + Clone + Sync> KeyHasher<Key> for H {
-    type H = u32;
-    #[inline(always)]
-    fn hash(x: &Key, seed: u32) -> u32 {
-        let mut hasher = H::default();
-        Key::hash(x, &mut hasher);
-        hasher.finish() as u32 ^ seed
-    }
 }
 
 // Aliases
