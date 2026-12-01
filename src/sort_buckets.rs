@@ -6,7 +6,7 @@ use crate::bucket_idx::BucketIdx;
 use rdst::RadixSort;
 
 impl<
-    Key: KeyT + ?Sized,
+    Key: KeyT,
     BF: BucketFn,
     F: Packed,
     Hx: KeyHasher<Key>,

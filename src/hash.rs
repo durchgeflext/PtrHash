@@ -54,7 +54,7 @@ impl Hash for u32 {
 }
 
 /// Wrapper trait for various hash functions.
-pub trait KeyHasher<Key>: Clone + Sync {
+pub trait KeyHasher<Key: KeyT>: Clone + Sync {
     type H: Hash;
     fn hash(x: &Key, seed: u32) -> Self::H;
 }

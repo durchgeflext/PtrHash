@@ -58,7 +58,7 @@ impl clap::ValueEnum for Sharding {
 }
 
 impl<
-    Key: KeyT + ?Sized,
+    Key: KeyT,
     BF: BucketFn,
     F: Packed,
     Hx: KeyHasher<Key>,

@@ -18,7 +18,7 @@ use std::{
 };
 
 impl<
-    Key: KeyT + ?Sized,
+    Key: KeyT,
     BF: BucketFn,
     F: Packed,
     Hx: KeyHasher<Key>,
@@ -80,7 +80,7 @@ impl<
     ) -> Option<usize> {
         let (starts, bucket_order) = self.sort_buckets(part, hashes);
 
-        let kmax = 256;
+        let kmax : u32 = 256;
 
         let mut slots = vec![BucketIdx::NONE; self.slots];
         let bucket_len = |b: BucketIdx| (starts[b + 1] - starts[b]) as usize;
@@ -196,11 +196,11 @@ Eviction chain length: {evictions:>9}
                 // 2) Search for a pilot with minimal number of collisions.
 
                 // Start at a random pilot to prevent eviction cycles.
-                let p0 = rng.u8(..) as u64;
+                let p0 = rng.u8(..) as u32;
                 // (worst colliding bucket size, p)
                 let mut best = (usize::MAX, u64::MAX);
 
-                'p: for delta in 0u64..kmax {
+                'p: for delta in 0..kmax {
                     // HOT: This code is slow and full of branch-misses.
                     // But also, it's only 20% of build_part() time, since the
                     // hot-path above covers most.

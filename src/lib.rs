@@ -335,8 +335,12 @@ pub type CompactPtrHash<Hx = hash::FastIntHash, Key = u64> =
 
 /// Trait that keys must satisfy.
 pub trait KeyT: Send + Sync + std::hash::Hash {}
-impl<T: Send + Sync + std::hash::Hash + ?Sized> KeyT for T {}
-// TODO: Replace this blanket KeyT implementation with a u32-only key contract.
+impl KeyT for u8 {}
+impl KeyT for u16 {}
+impl KeyT for u32 {}
+impl KeyT for i8 {}
+impl KeyT for i16 {}
+impl KeyT for i32 {}
 
 /// A parallel iterator over keys.
 #[cfg(feature = "rayon")]
@@ -365,8 +369,8 @@ type Rp = FastReduce;
 type Rb = FastReduce;
 // NOTE: This is not a faithful modulo for 64-bit values, but either way only returns values up to `d`.
 type RemSlots = fastmod::FM32;
-type Pilot = u64;
-type PilotHash = u64;
+type Pilot = u32;
+type PilotHash = u32;
 
 /// PtrHash datastructure.
 /// It is recommended to use PtrHash with default type aliases:
@@ -386,8 +390,7 @@ type PilotHash = u64;
 #[cfg_attr(feature = "epserde", derive(epserde::prelude::Epserde))]
 #[derive(Clone, MemSize)]
 pub struct PtrHash<
-    Key: KeyT + ?Sized = u64,
-    // FIXME: Remove the generic key parameter; make PtrHash<Key=u32>.
+    Key: KeyT = u32,
     BF: BucketFn = bucket_fn::Linear,
     F: Packed = Vec<u32>,
     Hx: KeyHasher<Key> = hash::FastIntHash,
@@ -430,7 +433,7 @@ pub struct PtrHash<
 
     // Computed state.
     /// The global seed.
-    seed: u64,
+    seed: u32,
     /// The pilots.
     pilots: V,
     /// Remap the out-of-bound slots to free slots.
@@ -528,7 +531,7 @@ impl<
 
 /// Construction (helper) methods working with unsized keys.
 impl<
-    Key: KeyT + ?Sized,
+    Key: KeyT,
     BF: BucketFn,
     F: MutPacked,
     Hx: KeyHasher<Key>,
@@ -766,7 +769,7 @@ impl<
 
 /// Indexing methods.
 impl<
-    Key: KeyT + ?Sized,
+    Key: KeyT,
     BF: BucketFn,
     F: Packed,
     Hx: KeyHasher<Key>,
@@ -907,7 +910,7 @@ impl<
         struct It<
             'a,
             const B: usize,
-            Key: KeyT + ?Sized,
+            Key: KeyT,
             Q: Borrow<Key> + 'a,
             KeyIt: Iterator<Item = Q> + 'a,
             BF: BucketFn,
@@ -928,7 +931,7 @@ impl<
         impl<
             'a,
             const B: usize,
-            Key: KeyT + ?Sized,
+            Key: KeyT,
             Q: Borrow<Key> + 'a,
             KeyIt: Iterator<Item = Q> + 'a,
             BF: BucketFn,
