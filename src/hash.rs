@@ -7,7 +7,6 @@
 //! - [`FastIntHash`] = [`FxHash`], which does a single wrapping multiplication and should be good enough most of the time.
 //! - [`StrongerIntHash`]: Use this when the input keys are very regular, eg `0..1000`. (But then why do you need an MPHF anyway?)
 //!                Does a `u128` multiplication, and xors the high and low word together, like xxh3. Then does one more multiplication. Not very scientific but 'it works'.
-//! - [`GxInt`]: GxHash, but with the type 'inlined' so that it optimized better.
 //! - [`Xxh3Int`]: Xxh3, but with the type 'inlined' so that it optimized better.
 //! - [`Murmur32`] and [`XxHash32`]: 32-bit hash functions for `u32` keys only.
 //!
@@ -17,10 +16,6 @@
 //!
 //! If [`StrongerIntHash`] lacks sufficient randomness, use [`Xxh3Int`] instead, which is considerably slower but much stronger.
 //!
-//! ## String keys
-//!
-//! For string keys, use [`StringHash`] for 64-bit hashes and [`StringHash128`] for 128-bit hashes.
-//! These are aliases for 64bit and 128bit versions of gxhash, respectively.
 //!
 //! Another option is to use [`FxHash`] instead.
 //!
@@ -31,8 +26,6 @@
 //!
 
 use std::arch::x86_64::*;
-#[cfg(feature = "gxhash")]
-use gxhash::GxBuildHasher;
 
 use crate::KeyT;
 use std::fmt::Debug;
@@ -93,27 +86,15 @@ impl<Key: KeyT + ?Sized, H: core::hash::Hasher + Default + Clone + Sync> KeyHash
 
 // Aliases
 
-/// A slightly faster but weaker hash for sufficiently random integers. Uses [`fxhash::FxHasher64`].
-pub type FastIntHash = fxhash::FxHasher64;
-pub type FxHash = fxhash::FxHasher64;
-// TODO: Replace FastIntHash/FxHash with fxhash::FxHasher32. It provides the 32-bit variant needed here.
+/// A slightly faster but weaker hash for sufficiently random integers. Uses [`fxhash::FxHasher32`].
+pub type FastIntHash = fxhash::FxHasher32;
+pub type FxHash = fxhash::FxHasher32;
+
 /// Type alias for xxhash (XXH3) hasher.
 ///
 /// Prefer [`Xxh3Int`] for integers, which avoids some overhead of the default hasher.
 pub type Xxh3 = xxhash_rust::xxh3::Xxh3Default;
 // FIXME: No 32-bit replacement exists in this XXH3 default; remove for u32-only support unless using XxHash32.
-#[cfg(feature = "gxhash")]
-pub type Gx = gxhash::GxHasher;
-// FIXME: Gx is not a 32-bit key hash implementation here; remove or replace it with Murmur32/XxHash32 for u32-only support.
-
-/// Use gxhash for 64-bit string hashing.
-#[cfg(feature = "gxhash")]
-pub type StringHash = Gx;
-// FIXME: Remove string-key hashing entirely from the u32-only implementation.
-/// Use gxhash for 128-bit string hashing.
-#[cfg(feature = "gxhash")]
-pub type StringHash128 = Gx128;
-// FIXME: Remove 128-bit/string-key hashing entirely from the u32-only implementation.
 
 // Implementations
 
@@ -129,24 +110,6 @@ impl<Key: KeyT + ?Sized> KeyHasher<Key> for Xxh3_128 {
         let mut hasher = xxhash_rust::xxh3::Xxh3Default::default();
         x.hash(&mut hasher);
         hasher.digest128() ^ (seed as u128 | (seed as u128) << 64)
-    }
-}
-
-/// 128-bit version of XXH3.
-#[cfg(feature = "gxhash")]
-#[cfg_attr(feature = "epserde", derive(epserde::prelude::Epserde))]
-#[derive(Clone)]
-pub struct Gx128;
-#[cfg(feature = "gxhash")]
-impl<Key: KeyT + ?Sized> KeyHasher<Key> for Gx128 {
-    // FIXME: 128-bit/string-only Gx hash; remove it from a u32-only implementation.
-    type H = u128;
-    #[inline(always)]
-    fn hash(x: &Key, seed: u64) -> u128 {
-        use std::hash::BuildHasher;
-        let mut hasher = GxBuildHasher::with_seed(seed as i64).build_hasher();
-        x.hash(&mut hasher);
-        hasher.finish_u128()
     }
 }
 
@@ -177,12 +140,6 @@ pub struct NoHash;
 pub struct Xxh3Int;
 // FIXME: Replace this XXH3-64 integer implementation with XxHash32 or Murmur32; XXH3-64 is not a 32-bit variant.
 
-/// Inlined version of Xxh3 for integer keys.
-#[cfg(feature = "gxhash")]
-#[cfg_attr(feature = "epserde", derive(epserde::prelude::Epserde))]
-#[derive(Clone)]
-pub struct GxInt;
-// FIXME: Gx64 has no native u32 variant in this implementation; remove or replace with a 32-bit integer hasher.
 
 /// MurmurHash3 32-bit hashing for `u32` keys.
 #[cfg_attr(feature = "epserde", derive(epserde::prelude::Epserde))]
@@ -223,15 +180,6 @@ macro_rules! int_hashers {
                 #[inline(always)]
                 fn hash(x: &$t, seed: u64) -> u64 {
                     xxhash_rust::xxh3::xxh3_64_with_seed(&(*x as u64).to_le_bytes(), seed)
-                }
-            }
-
-            #[cfg(feature = "gxhash")]
-            impl KeyHasher<$t> for GxInt {
-                type H = u64;
-                #[inline(always)]
-                fn hash(x: &$t, seed: u64) -> u64 {
-                    gxhash::gxhash64(&(*x as u64).to_le_bytes(), seed as i64)
                 }
             }
         )*

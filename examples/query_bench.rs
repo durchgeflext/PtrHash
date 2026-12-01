@@ -22,7 +22,7 @@ fn time(n: usize, name: &str, f: impl FnOnce()) {
 
 fn main() {
     env_logger::init();
-    for n in [100_000, 1_000_000/*, 10_000_000, 100_000_000*/] {
+    for n in [100_000, 1_000_000] {
         eprintln!("Testing n = {}", n);
         // FIXME: Remove this 64-bit key benchmark path for a u32-only project.
         let keys = generate_keys64(n);
