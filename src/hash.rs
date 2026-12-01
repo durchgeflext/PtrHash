@@ -47,6 +47,7 @@ use std::fmt::Debug;
 /// Our method never needs the full hash value, and instead uses the two hashes
 /// in different places to extract sufficient entropy.
 pub trait Hash: Copy + Debug + Default + Send + Sync + Eq + rdst::RadixKey {
+    // TODO: For 32-bit-only support, add/implement u32 as the native hash result.
     /// Returns the low 64bits of the hash.
     fn low(&self) -> u64;
     /// Returns the high 64bits of the hash.
@@ -80,6 +81,7 @@ pub trait KeyHasher<Key: ?Sized>: Clone + Sync {
 
 /// All external hashers work.
 impl<Key: KeyT + ?Sized, H: core::hash::Hasher + Default + Clone + Sync> KeyHasher<Key> for H {
+    // TODO: External Hasher implementations can be retained if they provide a 32-bit finish/output; otherwise replace or remove this blanket u64 path.
     type H = u64;
     #[inline(always)]
     fn hash(x: &Key, seed: u64) -> u64 {
@@ -94,19 +96,24 @@ impl<Key: KeyT + ?Sized, H: core::hash::Hasher + Default + Clone + Sync> KeyHash
 /// A slightly faster but weaker hash for sufficiently random integers. Uses [`fxhash::FxHasher64`].
 pub type FastIntHash = fxhash::FxHasher64;
 pub type FxHash = fxhash::FxHasher64;
+// TODO: Replace FastIntHash/FxHash with fxhash::FxHasher32. It provides the 32-bit variant needed here.
 /// Type alias for xxhash (XXH3) hasher.
 ///
 /// Prefer [`Xxh3Int`] for integers, which avoids some overhead of the default hasher.
 pub type Xxh3 = xxhash_rust::xxh3::Xxh3Default;
+// FIXME: No 32-bit replacement exists in this XXH3 default; remove for u32-only support unless using XxHash32.
 #[cfg(feature = "gxhash")]
 pub type Gx = gxhash::GxHasher;
+// FIXME: Gx is not a 32-bit key hash implementation here; remove or replace it with Murmur32/XxHash32 for u32-only support.
 
 /// Use gxhash for 64-bit string hashing.
 #[cfg(feature = "gxhash")]
 pub type StringHash = Gx;
+// FIXME: Remove string-key hashing entirely from the u32-only implementation.
 /// Use gxhash for 128-bit string hashing.
 #[cfg(feature = "gxhash")]
 pub type StringHash128 = Gx128;
+// FIXME: Remove 128-bit/string-key hashing entirely from the u32-only implementation.
 
 // Implementations
 
@@ -115,6 +122,7 @@ pub type StringHash128 = Gx128;
 #[derive(Clone)]
 pub struct Xxh3_128;
 impl<Key: KeyT + ?Sized> KeyHasher<Key> for Xxh3_128 {
+    // FIXME: 128-bit-only Xxh3; remove rather than replacing with a 32-bit hash.
     type H = u128;
     #[inline(always)]
     fn hash(x: &Key, seed: u64) -> u128 {
@@ -131,6 +139,7 @@ impl<Key: KeyT + ?Sized> KeyHasher<Key> for Xxh3_128 {
 pub struct Gx128;
 #[cfg(feature = "gxhash")]
 impl<Key: KeyT + ?Sized> KeyHasher<Key> for Gx128 {
+    // FIXME: 128-bit/string-only Gx hash; remove it from a u32-only implementation.
     type H = u128;
     #[inline(always)]
     fn hash(x: &Key, seed: u64) -> u128 {
@@ -151,6 +160,7 @@ impl<Key: KeyT + ?Sized> KeyHasher<Key> for Gx128 {
 #[cfg_attr(feature = "epserde", derive(epserde::prelude::Epserde))]
 #[derive(Clone)]
 pub struct StrongerIntHash;
+// TODO: Check whether this u128-based mixing can use the 32-bit key directly; otherwise replace it with a native 32-bit mixing hasher.
 
 /// Mixing constant.
 pub const C: u64 = 0x517cc1b727220a95;
@@ -159,23 +169,25 @@ pub const C: u64 = 0x517cc1b727220a95;
 #[cfg_attr(feature = "epserde", derive(epserde::prelude::Epserde))]
 #[derive(Clone)]
 pub struct NoHash;
+// TODO: For u32-only keys, convert seed and key mixing to u32; this remains usable as a 32-bit hash function.
 
 /// Inlined version of Xxh3 for integer keys.
 #[cfg_attr(feature = "epserde", derive(epserde::prelude::Epserde))]
 #[derive(Clone)]
 pub struct Xxh3Int;
+// FIXME: Replace this XXH3-64 integer implementation with XxHash32 or Murmur32; XXH3-64 is not a 32-bit variant.
 
 /// Inlined version of Xxh3 for integer keys.
 #[cfg(feature = "gxhash")]
 #[cfg_attr(feature = "epserde", derive(epserde::prelude::Epserde))]
 #[derive(Clone)]
 pub struct GxInt;
+// FIXME: Gx64 has no native u32 variant in this implementation; remove or replace with a 32-bit integer hasher.
 
 /// MurmurHash3 32-bit hashing for `u32` keys.
 #[cfg_attr(feature = "epserde", derive(epserde::prelude::Epserde))]
 #[derive(Clone)]
 pub struct Murmur32;
-// FIXME: Keep only Murmur32 and remove the generic integer/string hasher implementations below.
 
 /// xxHash32 hashing for `u32` keys.
 #[cfg_attr(feature = "epserde", derive(epserde::prelude::Epserde))]
@@ -206,6 +218,7 @@ macro_rules! int_hashers {
             }
 
             impl KeyHasher<$t> for Xxh3Int {
+                // FIXME: This macro branch is XXH3-64 and should be removed/replaced for u32-only support.
                 type H = u64;
                 #[inline(always)]
                 fn hash(x: &$t, seed: u64) -> u64 {
@@ -225,7 +238,7 @@ macro_rules! int_hashers {
     };
 }
 int_hashers!(u8, u16, u32, u64, usize, i8, i16, i32, i64, isize);
-// FIXME: Remove this integer-type macro and its u8/u16/u32/u64/usize/i* implementations for u32-only support.
+// FIXME: The macro supports multiple integer key widths. Keep only u32 implementations, replacing 64-bit variants with native 32-bit equivalents where available.
 
 impl KeyHasher<u32> for Murmur32 {
     // TODO: This is the retained 32-bit Murmur implementation; keep/adjust only u32 seed/input types.
@@ -262,6 +275,7 @@ impl KeyHasher<u32> for Murmur32 {
 }
 
 impl KeyHasher<u32> for XxHash32 {
+    // TODO: Retain this native 32-bit hash; no replacement is needed.
     type H = u64;
 
     //https://github.com/Cyan4973/xxHash/blob/dev/lib/xxh32_impl.h
@@ -301,6 +315,7 @@ pub fn rotr32(word : u32, shift: u32) -> u32 {
 #[inline]
 #[target_feature(enable = "avx2")]
 pub unsafe fn simd_murmur_32(a : &[u32; 8], seed: u32) -> [u32; 8] { unsafe {
+    // TODO: Retain this native u32 SIMD implementation for 32-bit-only Murmur32 support.
     let c1 : __m256i = _mm256_set1_epi32(0xcc9e2d51u32.cast_signed());
     let c2 : __m256i = _mm256_set1_epi32(0x1b873593);
     let c3 : __m256i = _mm256_set1_epi32(0xe6546b64u32.cast_signed());
@@ -334,6 +349,7 @@ pub unsafe fn simd_murmur_32(a : &[u32; 8], seed: u32) -> [u32; 8] { unsafe {
 #[inline]
 #[target_feature(enable = "avx2")]
 pub unsafe fn simd_xxhash_32(a : &[u32; 8], seed : u32) -> [u32; 8] { unsafe {
+    // TODO: Retain this native u32 SIMD implementation for 32-bit-only XxHash32 support.
 
     let xxh2 : __m256i = _mm256_set1_epi32(0x85EBCA77u32.cast_signed());
     let xxh3 : __m256i = _mm256_set1_epi32(0xC2B2AE3Du32.cast_signed());
