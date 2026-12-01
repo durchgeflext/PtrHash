@@ -889,8 +889,8 @@ fn string_queries() {
             let keys: Vec<Vec<u8>> = generate_string_keys(n);
 
             test::<R, _, FastIntHash>(&keys, PARAMS_FAST, &mut results);
-            test::<R, _, Xxh3>(&keys, PARAMS_FAST, &mut results);
-            test::<R, _, Xxh3_128>(&keys, PARAMS_FAST, &mut results);
+            //TODO: either remove or fix:
+            //test::<R, _, Xxh3>(&keys, PARAMS_FAST, &mut results);
         }
     }
     write(&results, "data/string_queries.json");
