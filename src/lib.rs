@@ -303,20 +303,18 @@ impl Default for PtrHashParams<Linear> {
 /// This skips remapping values into `[0, n)`, and instead returns values up to [`PtrHash::max_index()`].
 ///
 /// Use as [`FastPtrHash::<Hasher, _>::new(&keys, PtrHashParams::default_fast())`].
-pub type FastPtrHash<Hx = hash::FastIntHash, Key = u64> =
+pub type FastPtrHash<Hx = hash::FastIntHash, Key = u32> =
     PtrHash<Key, bucket_fn::Linear, Vec<u32>, Hx, Vec<u8>, true, false>;
-// FIXME: Use u32 as the only key type and Murmur32 as the only default hasher.
 
 /// Default variant: a minimal PHF that returns values in `[0, n)`. 3.0 bits/key.
 ///
 /// Use as [`<DefaultPtrHash<Hasher>>::new(&keys, PtrHashParams::default())`].
-pub type DefaultPtrHash<Hx = hash::FastIntHash, Key = u64> =
+pub type DefaultPtrHash<Hx = hash::FastIntHash, Key = u32> =
     PtrHash<Key, bucket_fn::Linear, Vec<u32>, Hx, Vec<u8>, true, true>;
-// FIXME: Change this default key type from u64 to u32.
 
 /// Variant for large data sets with multi-threaded construction. 2.15 bits/key.
 ///
-/// This version optimizes space usage rathen than query speed:
+/// This version optimizes space usage rather than query speed:
 /// - Uses multiple parts to allow multi-threaded construction.
 /// - Uses the `CubicEps` bucket function to reduce space usage.
 /// - Remaps keys into `[0, n)` to achieve a minimal PHF.
@@ -325,13 +323,11 @@ pub type DefaultPtrHash<Hx = hash::FastIntHash, Key = u64> =
 ///
 /// Use as [`<CompactPtrHash<Hasher>>::new(&keys, PtrHashParams::default_compact())`].
 #[cfg(feature = "elias-fano")]
-pub type CompactPtrHash<Hx = hash::FastIntHash, Key = u64> =
+pub type CompactPtrHash<Hx = hash::FastIntHash, Key = u32> =
     PtrHash<Key, bucket_fn::CubicEps, pack::EliasFano, Hx, Vec<u8>, false, true>;
-// FIXME: Restrict CompactPtrHash to u32 keys and Murmur32.
 #[cfg(not(feature = "elias-fano"))]
-pub type CompactPtrHash<Hx = hash::FastIntHash, Key = u64> =
+pub type CompactPtrHash<Hx = hash::FastIntHash, Key = u32> =
     PtrHash<Key, bucket_fn::CubicEps, Vec<u32>, Hx, Vec<u8>, false, true>;
-// FIXME: Restrict fallback CompactPtrHash to u32 keys and Murmur32.
 
 /// Trait that keys must satisfy.
 pub trait KeyT: Send + Sync + std::hash::Hash {}
@@ -489,7 +485,6 @@ impl<
     const SINGLE_PART: bool,
     const REMAP: bool,
 > PtrHash<Key, BF, F, Hx, Vec<u8>, SINGLE_PART, REMAP>
-// TODO: Replace this generic construction implementation with u32-only construction.
 {
     /// Create a new PtrHash instance from the given keys.
     ///
@@ -500,7 +495,7 @@ impl<
     /// This should be rare, but can happen if we are unlucky with the rng seeds.
     /// Consider calling [`PtrHash::try_new()`] instead.
     ///
-    /// NOTE: Only up to 2^40 keys are supported.
+    /// NOTE: Only up to 2^40 keys are supported. //TODO: Figure out new threshold
     pub fn new(keys: &[Key], params: PtrHashParams<BF>) -> Self {
         let mut ptr_hash = Self::init(keys.len(), params);
         ptr_hash
@@ -538,7 +533,7 @@ impl<
     const SINGLE_PART: bool,
     const REMAP: bool,
 > PtrHash<Key, BF, F, Hx, Vec<u8>, SINGLE_PART, REMAP>
-// FIXME: Remove unsized-generic construction/query support for u32-only keys.
+//TODO: Is the implementation with the parallel iterator needed?
 {
     /// Same as `new` above, but takes a `ParallelIterator` over keys instead of a slice.
     ///
@@ -604,7 +599,7 @@ impl<
 
         params
             .bucket_fn
-            .set_buckets_per_part(buckets_per_part as u64);
+            .set_buckets_per_part(buckets_per_part as u32);
 
         Self {
             params,
@@ -683,8 +678,6 @@ impl<
             for (shard, (hashes, pilots, taken)) in
                 izip!(shard_hashes, shard_pilots, shard_taken).enumerate()
             {
-                //FIXME: All keys end up in the same bucket, I think
-                // Determine the buckets.
                 let start = Timer::start();
                 let Some((hashes, part_starts)) = self.sort_parts(shard, hashes) else {
                     trace!("Found duplicate hashes");
@@ -1187,7 +1180,7 @@ impl<
     /// Hashes >=self.p1 are mapped to small [self.p2, self.b).
     ///
     /// (Unless SPLIT_BUCKETS is false, in which case all hashes are mapped to [0, self.b).)
-    fn bucket_in_part(&self, x: u64) -> usize {
+    fn bucket_in_part(&self, x: u32) -> usize {
         if BF::LINEAR {
             self.rem_buckets.reduce(x)
         } else if BF::B_OUTPUT {
@@ -1213,7 +1206,7 @@ impl<
     }
 
     /// Slot uses the 64 low bits of the hash.
-    fn slot(&self, hx: Hx::H, pilot: u64) -> usize {
+    fn slot(&self, hx: Hx::H, pilot: u32) -> usize {
         (self.part(hx) * self.slots) + self.slot_in_part(hx, pilot)
     }
 

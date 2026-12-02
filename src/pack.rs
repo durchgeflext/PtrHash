@@ -13,7 +13,7 @@ use cacheline_ef::{CachelineEf, CachelineEfVec};
 /// A trait for backing storage types.
 pub trait Packed: Sync {
     /// This uses get_unchecked internally, so you must ensure that index is within bounds.
-    fn index(&self, index: usize) -> u64;
+    fn index(&self, index: usize) -> u32;
     /// Prefetch the element at the given index.
     fn prefetch(&self, _index: usize) {}
     /// Size in bytes.
@@ -48,8 +48,8 @@ macro_rules! vec_impl {
             }
         }
         impl Packed for Vec<$t> {
-            fn index(&self, index: usize) -> u64 {
-                unsafe { (*self.get_unchecked(index)) as u64 }
+            fn index(&self, index: usize) -> u32 {
+                unsafe { (*self.get_unchecked(index)) as u32 }
             }
             fn prefetch(&self, index: usize) {
                 prefetch_index::prefetch_index(self, index);
@@ -69,8 +69,8 @@ vec_impl!(u64);
 macro_rules! slice_impl {
     ($t:ty) => {
         impl Packed for [$t] {
-            fn index(&self, index: usize) -> u64 {
-                unsafe { (*self.get_unchecked(index)) as u64 }
+            fn index(&self, index: usize) -> u32 {
+                unsafe { (*self.get_unchecked(index)) as u32 }
             }
             fn prefetch(&self, index: usize) {
                 prefetch_index::prefetch_index(self, index);
@@ -80,8 +80,8 @@ macro_rules! slice_impl {
             }
         }
         impl Packed for &[$t] {
-            fn index(&self, index: usize) -> u64 {
-                unsafe { (*self.get_unchecked(index)) as u64 }
+            fn index(&self, index: usize) -> u32 {
+                unsafe { (*self.get_unchecked(index)) as u32 }
             }
             fn prefetch(&self, index: usize) {
                 prefetch_index::prefetch_index(self, index);
@@ -91,8 +91,8 @@ macro_rules! slice_impl {
             }
         }
         impl Packed for Box<[$t]> {
-            fn index(&self, index: usize) -> u64 {
-                unsafe { (*self.get_unchecked(index)) as u64 }
+            fn index(&self, index: usize) -> u32 {
+                unsafe { (*self.get_unchecked(index)) as u32 }
             }
             fn prefetch(&self, index: usize) {
                 prefetch_index::prefetch_index(self, index);
@@ -124,8 +124,8 @@ impl MutPacked for CachelineEfVec<Vec<CachelineEf>> {
 
 #[cfg(feature = "cacheline-ef")]
 impl<T: AsRef<[CachelineEf]> + Sync> Packed for CachelineEfVec<T> {
-    fn index(&self, index: usize) -> u64 {
-        unsafe { self.index_unchecked(index) }
+    fn index(&self, index: usize) -> u32 {
+        unsafe { self.index_unchecked(index) as u32}
     }
     fn prefetch(&self, index: usize) {
         self.prefetch(index)
@@ -162,8 +162,8 @@ impl MutPacked for EliasFano {
 
 #[cfg(feature = "elias-fano")]
 impl Packed for EliasFano {
-    fn index(&self, index: usize) -> u64 {
-        self.0.select(index as _).unwrap() as u64
+    fn index(&self, index: usize) -> u32 {
+        self.0.select(index as _).unwrap() as u32
     }
 
     fn size_in_bytes(&self) -> usize {

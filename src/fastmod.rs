@@ -34,7 +34,7 @@ impl Reduce for FM64 {
             m: (u128::MAX / d as u128).wrapping_add(1),
         }
     }
-    fn reduce(self, h: u64) -> usize {
+    fn reduce(self, h: u32) -> usize {
         let lowbits = self.m.wrapping_mul(h as u128);
         mul128_u64(lowbits, self.d) as usize
     }
@@ -47,22 +47,22 @@ impl Reduce for FM64 {
 #[cfg_attr(feature = "epserde", derive(epserde::prelude::Epserde))]
 #[cfg_attr(feature = "epserde", epserde(deep_copy))]
 pub struct FM32 {
-    d: u64,
-    m: u64,
+    d: u32,
+    m: u32,
 }
 impl Reduce for FM32 {
     fn new(d: usize) -> Self {
         // assert!(d <= u32::MAX as usize);
         Self {
-            d: d as u64,
-            m: (u64::MAX / d as u64).wrapping_add(1),
+            d: d as u32,
+            m: (u32::MAX / d as u32).wrapping_add(1),
         }
     }
     // NOTE: h must be < 2^32 for correct modulo results!.
     // Otherwise, a 'random' integer up to d is returned.
-    fn reduce(self, h: u64) -> usize {
+    fn reduce(self, h: u32) -> usize {
         let lowbits = self.m.wrapping_mul(h);
-        ((lowbits as u128 * self.d as u128) >> 64) as usize
+        ((lowbits as u64 * self.d as u64) >> 32) as usize
     }
 }
 
@@ -74,10 +74,10 @@ fn test_fastmod64() {
     let cnt = 10000;
 
     for _ in 1..cnt {
-        let d = rand::random::<u64>() as usize + 1;
+        let d = rand::random::<u32>() as usize + 1;
         let fm = FM64::new(d);
         for _ in 0..cnt {
-            let x = rand::random::<u64>() as u64;
+            let x = rand::random::<u32>();
             assert_eq!(fm.reduce(x), x as usize % d, "failure for d = {d}, x = {x}",);
         }
     }
@@ -94,7 +94,7 @@ fn test_fastmod32_equals_modulo() {
         let d = rand::random::<u32>() as usize + 1;
         let fm = FM32::new(d);
         for _ in 0..cnt {
-            let x = rand::random::<u32>() as u64;
+            let x = rand::random::<u32>();
             assert_eq!(fm.reduce(x), x as usize % d, "failure for d = {d}, x = {x}",);
         }
     }
@@ -108,10 +108,10 @@ fn test_fastmod32_doesnt_overflow() {
     let cnt = 10000;
 
     for _ in 1..cnt {
-        let d = rand::random::<u64>().saturating_add(1) as usize;
+        let d = rand::random::<u32>().saturating_add(1) as usize;
         let fm = FM32::new(d);
         for _ in 0..cnt {
-            let x = rand::random::<u64>();
+            let x = rand::random::<u32>();
             assert!(fm.reduce(x) < d, "failure for d = {d}, x = {x}",);
         }
     }

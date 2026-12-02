@@ -46,12 +46,10 @@ impl<
         let parts_done = AtomicUsize::new(shard * self.parts_per_shard);
         let stats = Mutex::new(BucketStats::new());
 
-        //FIXME: All hashed keys end up in the same bucket (I think)
         let ok = iter.try_for_each(|(part_in_shard, (pilots, taken))| {
             let part = shard * self.parts_per_shard + part_in_shard;
             let hashes = &hashes
                 [part_starts[part_in_shard] as usize..part_starts[part_in_shard + 1] as usize];
-            //FIXME: Seems to be all okay until here
             let _cnt = self.build_part(part, hashes, pilots, taken, &stats)?;
             let _parts_done = parts_done.fetch_add(1, Ordering::Relaxed);
 
@@ -198,7 +196,7 @@ Eviction chain length: {evictions:>9}
                 // Start at a random pilot to prevent eviction cycles.
                 let p0 = rng.u8(..) as u32;
                 // (worst colliding bucket size, p)
-                let mut best = (usize::MAX, u64::MAX);
+                let mut best = (usize::MAX, u32::MAX);
 
                 'p: for delta in 0..kmax {
                     // HOT: This code is slow and full of branch-misses.
@@ -237,7 +235,7 @@ Eviction chain length: {evictions:>9}
                     }
                 }
 
-                if best == (usize::MAX, u64::MAX) {
+                if best == (usize::MAX, u32::MAX) {
                     let slots = b_slots(0);
                     let len = bucket.len();
                     let num_slots = self.slots;
@@ -324,7 +322,7 @@ Eviction chain length: {evictions:>9}
 
     fn find_pilot(
         &self,
-        kmax: u64,
+        kmax: u32,
         bucket: &[Hx::H],
         taken: &mut BitSlice,
     ) -> Option<(Pilot, PilotHash)> {
@@ -343,7 +341,7 @@ Eviction chain length: {evictions:>9}
     }
     fn find_pilot_array<const L: usize>(
         &self,
-        kmax: u64,
+        kmax: u32,
         bucket: &[Hx::H; L],
         taken: &mut BitSlice,
     ) -> Option<(Pilot, PilotHash)> {
@@ -357,12 +355,12 @@ Eviction chain length: {evictions:>9}
     #[inline(always)]
     fn find_pilot_slice(
         &self,
-        kmax: u64,
+        kmax: u32,
         bucket: &[Hx::H],
         taken: &mut BitSlice,
     ) -> Option<(Pilot, PilotHash)> {
         let r = bucket.len() / 4 * 4;
-        'p: for p in 0u64..kmax {
+        'p: for p in 0u32..kmax {
             let hp = self.hash_pilot(p);
             // True when the slot for hx is already taken.
             let check = |hx| unsafe { *taken.get_unchecked(self.slot_in_part_hp(hx, hp)) };
