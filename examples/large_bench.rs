@@ -7,10 +7,9 @@ use ptr_hash::{
     PtrHash, PtrHashParams,
     hash::{FastIntHash, KeyHasher},
     pack::MutPacked,
-    util::generate_keys64,
+    util::generate_keys32,
 };
 use std::hint::black_box;
-// FIXME: Restrict large benchmark to u32 keys and Murmur32.
 
 fn time<T>(n: usize, f: impl FnOnce() -> T) -> (f64, T) {
     let start = std::time::Instant::now();
@@ -20,19 +19,19 @@ fn time<T>(n: usize, f: impl FnOnce() -> T) -> (f64, T) {
 
 fn bench<
     BF: ptr_hash::bucket_fn::BucketFn,
-    Hx: KeyHasher<u64>,
+    Hx: KeyHasher<u32>,
     F: MutPacked,
     const SINGLE_PART: bool,
     const REMAP: bool,
 >(
-    keys: &[u64],
+    keys: &[u32],
     name: &str,
     params: PtrHashParams<BF>,
 ) {
     let n = keys.len();
 
     let (construction, ptr_hash) = time(n, || {
-        <PtrHash<u64, BF, F, Hx, Vec<u8>, SINGLE_PART, REMAP>>::new(&keys, params)
+        <PtrHash<u32, BF, F, Hx, Vec<u8>, SINGLE_PART, REMAP>>::new(&keys, params)
     });
     let (pilots, remapping) = ptr_hash.bits_per_element();
     let space = pilots + remapping;
@@ -60,7 +59,7 @@ fn bench<
 fn main() {
     env_logger::init();
     let n = 1_000_000_000;
-    let keys = generate_keys64(n);
+    let keys = generate_keys32(n);
     bench::<ptr_hash::bucket_fn::Linear, FastIntHash, Vec<u32>, true, false>(
         &keys,
         "FastPtrHash<FxHash>",

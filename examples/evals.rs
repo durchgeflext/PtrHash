@@ -5,16 +5,15 @@ use ptr_hash::{
     KeyT, PtrHash, PtrHashParams, Sharding,
     bucket_fn::{BucketFn, CubicEps, Linear, Optimal, Skewed, Square},
     hash::{
-        FastIntHash, KeyHasher, NoHash, StrongerIntHash, Xxh3, Xxh3_128, Xxh3Int,
+        FastIntHash, KeyHasher, NoHash, StrongerIntHash, Xxh3, MurmurHashInt, Xxh3Int,
     },
     pack::{EliasFano, MutPacked},
     stats::BucketStats,
-    util::{generate_keys64, generate_string_keys},
 };
 use rand::{Rng, RngExt, rng};
 use rayon::iter::IntoParallelIterator;
 use serde::Serialize;
-// FIXME: Restrict experimental benchmark/evaluation key types and hasher paths to u32/Murmur32.
+use ptr_hash::util::generate_keys32;
 
 /// Experiments:
 /// 1. bucket sizes & evictions during construction
@@ -131,11 +130,11 @@ struct QueryResult {
 /// Collect stats on bucket sizes and number of evictions during construction.
 /// Vary the bucket assignment function.
 fn bucket_fn_stats() {
-    type MyPtrHash<BF> = PtrHash<u64, BF, CachelineEfVec, StrongerIntHash, Vec<u8>>;
+    type MyPtrHash<BF> = PtrHash<u32, BF, CachelineEfVec, StrongerIntHash, Vec<u8>>;
     let n = 1_000_000_000;
-    let keys = &generate_keys64(n);
+    let keys = &generate_keys32(n);
 
-    fn build(keys: &Vec<u64>, lambda: f64, bucket_fn: impl BucketFn) -> BucketStats {
+    fn build(keys: &Vec<u32>, lambda: f64, bucket_fn: impl BucketFn) -> BucketStats {
         let default = PtrHashParams::default_compact();
         let params = PtrHashParams {
             lambda,
@@ -177,12 +176,12 @@ fn write<T: Serialize>(stats: &T, path: &str) {
 /// Construction time&space for various lambda.
 fn size() {
     fn test<R: MutPacked>(
-        keys: &Vec<u64>,
+        keys: &Vec<u32>,
         alpha: f64,
         lambda: f64,
         bucket_fn: impl BucketFn,
     ) -> Option<Result> {
-        type MyPtrHash<BF, R> = PtrHash<u64, BF, R, StrongerIntHash, Vec<u8>>;
+        type MyPtrHash<BF, R> = PtrHash<u32, BF, R, StrongerIntHash, Vec<u8>>;
 
         let default = PtrHashParams::default_compact();
         let params = PtrHashParams {
@@ -223,7 +222,7 @@ fn size() {
 
     let n = LARGE_N;
     let mut results = vec![];
-    let keys = &generate_keys64(n);
+    let keys = &generate_keys32(n);
     for alpha in [0.98, 0.99, 0.995, 0.998] {
         for lambda in 27..45 {
             let lambda = lambda as f64 / 10.;
@@ -252,9 +251,9 @@ fn size() {
 /// Construction memory for compact params.
 fn construction_memory() {
     let n = 1_000_000_000;
-    let keys = &generate_keys64(n);
+    let keys = &generate_keys32(n);
 
-    type MyPtrHash = PtrHash<u64, CubicEps, CachelineEfVec, StrongerIntHash, Vec<u8>, false, true>;
+    type MyPtrHash = PtrHash<u32, CubicEps, CachelineEfVec, StrongerIntHash, Vec<u8>, false, true>;
 
     let params = PARAMS_COMPACT;
     // Construct on 6 threads.
@@ -270,12 +269,12 @@ fn remap() {
     /// Space (pilots, remap, total)
     /// Query throughput (32 streaming)
     fn test<R: MutPacked + Send>(
-        keys: &Vec<u64>,
+        keys: &Vec<u32>,
         alpha: f64,
         lambda: f64,
         bucket_fn: impl BucketFn + Send,
     ) -> Result {
-        type MyPtrHash<BF, R> = PtrHash<u64, BF, R, StrongerIntHash, Vec<u8>, false, true>;
+        type MyPtrHash<BF, R> = PtrHash<u32, BF, R, StrongerIntHash, Vec<u8>, false, true>;
 
         let default = PtrHashParams::default_compact();
         let params = PtrHashParams {
@@ -355,7 +354,7 @@ fn remap() {
 
     let n = 1_000_000_000;
     let mut results = vec![];
-    let keys = &generate_keys64(n);
+    let keys = &generate_keys32(n);
 
     // SIMPLE
     {
@@ -386,11 +385,11 @@ fn remap() {
 
 fn sharding(sharding: Sharding, path: &str) {
     let n = 100_000_000_000 / 2;
-    let range = 0..n as u64;
+    let range = 0..n as u32;
     let keys = range.into_par_iter();
     let start = Instant::now();
     let bucket_fn = CubicEps;
-    type MyPtrHash = PtrHash<u64, CubicEps, CachelineEfVec, StrongerIntHash, Vec<u8>, false, true>;
+    type MyPtrHash = PtrHash<u32, CubicEps, CachelineEfVec, StrongerIntHash, Vec<u8>, false, true>;
     let ptr_hash = MyPtrHash::new_from_par_iter(
         n,
         keys,
@@ -425,8 +424,8 @@ fn sharding(sharding: Sharding, path: &str) {
 }
 
 fn query_batching() {
-    fn test(keys: &Vec<u64>, params: PtrHashParams<impl BucketFn>, rs: &mut Vec<QueryResult>) {
-        type MyPtrHash<BF> = PtrHash<u64, BF, Vec<u32>, StrongerIntHash, Vec<u8>, false, true>;
+    fn test(keys: &Vec<u32>, params: PtrHashParams<impl BucketFn>, rs: &mut Vec<QueryResult>) {
+        type MyPtrHash<BF> = PtrHash<u32, BF, Vec<u32>, StrongerIntHash, Vec<u8>, false, true>;
         eprintln!("Building {params:?}");
         // Construct on 6 threads.
         let (ph, c6) = time(|| MyPtrHash::new(&keys, params));
@@ -488,8 +487,8 @@ fn query_batching() {
         rs.push(r.clone());
 
         fn batch<const A: usize, BF: BucketFn>(
-            ph: &PtrHash<u64, BF, Vec<u32>, StrongerIntHash, Vec<u8>, false, true>,
-            keys: &Vec<u64>,
+            ph: &PtrHash<u32, BF, Vec<u32>, StrongerIntHash, Vec<u8>, false, true>,
+            keys: &Vec<u32>,
             r: &QueryResult,
             rs: &mut Vec<QueryResult>,
         ) {
@@ -544,7 +543,7 @@ fn query_batching() {
 
     let mut results = vec![];
     for n in [SMALL_N] {
-        let keys = &generate_keys64(n);
+        let keys = &generate_keys32(n);
 
         test(keys, PARAMS_FAST, &mut results);
         // test(keys, PARAMS_DEFAULT, &mut results); // Identical to compact
@@ -566,8 +565,8 @@ fn time_query_f<K: KeyT>(keys: &[K], f: impl Fn() -> usize) -> f64 {
 
 fn time_query_parallel<'k, I: Iterator<Item = usize>>(
     threads: usize,
-    keys: &'k Vec<u64>,
-    f: impl Fn(&'k [u64]) -> I + Send + Sync,
+    keys: &'k Vec<u32>,
+    f: impl Fn(&'k [u32]) -> I + Send + Sync,
 ) -> f64 {
     time_query_parallel_f(
         threads,
@@ -579,8 +578,8 @@ fn time_query_parallel<'k, I: Iterator<Item = usize>>(
 
 fn time_query_parallel_f<'k>(
     threads: usize,
-    keys: &'k Vec<u64>,
-    f: impl Fn(&'k [u64]) -> usize + Send + Sync,
+    keys: &'k Vec<u32>,
+    f: impl Fn(&'k [u32]) -> usize + Send + Sync,
 ) -> f64 {
     let loops = NUM_QUERIES / keys.len();
     let chunk_size = keys.len().div_ceil(threads);
@@ -610,11 +609,11 @@ fn time_query_parallel_f<'k>(
 
 fn query_throughput() {
     fn test<R: MutPacked>(
-        keys: &Vec<u64>,
+        keys: &Vec<u32>,
         params: PtrHashParams<impl BucketFn>,
         rs: &mut Vec<QueryResult>,
     ) {
-        type MyPtrHash<BF, R> = PtrHash<u64, BF, R, StrongerIntHash, Vec<u8>, false, true>;
+        type MyPtrHash<BF, R> = PtrHash<u32, BF, R, StrongerIntHash, Vec<u8>, false, true>;
         eprintln!("Building {params:?}");
         // Construct on 6 threads.
         let (ph, c6) = time(|| MyPtrHash::<_, R>::new(&keys, params));
@@ -715,7 +714,7 @@ fn query_throughput() {
 
     let mut results = vec![];
     for n in [SMALL_N, LARGE_N] {
-        let keys = &generate_keys64(n);
+        let keys = &generate_keys32(n);
 
         test::<Vec<u32>>(keys, PARAMS_FAST, &mut results);
         // test::<CachelineEfVec>(keys, PARAMS_DEFAULT, &mut results); // Identical to compact
@@ -808,89 +807,12 @@ fn string_queries() {
 
         // INT
         {
-            let keys: Vec<u64> = generate_keys64(n);
+            let keys: Vec<u32> = generate_keys32(n);
 
             test::<R, _, NoHash>(&keys, PARAMS_FAST, &mut results);
             test::<R, _, StrongerIntHash>(&keys, PARAMS_FAST, &mut results);
             test::<R, _, FastIntHash>(&keys, PARAMS_FAST, &mut results);
             test::<R, _, Xxh3Int>(&keys, PARAMS_FAST, &mut results);
-        }
-
-        // BOXED INT
-        {
-            let keys: Vec<Box<u64>> = generate_keys64(n).into_iter().map(|k| Box::new(k)).collect();
-
-            test::<R, _, FastIntHash>(&keys, PARAMS_FAST, &mut results);
-        }
-
-        // PACKED SHORT STRING
-        {
-            let total_len = 10 * n + 50;
-            let mut rng = rng();
-            let mut string = vec![0; total_len];
-            rng.fill_bytes(&mut string);
-            eprintln!("String size: {total_len}");
-            let mut idx = 0;
-            let keys: Vec<&[u8; 10]> = (0..n)
-                .map(|_| {
-                    let slice = string[idx..idx + 10].as_array().unwrap();
-                    idx += 10;
-                    slice
-                })
-                .collect::<Vec<_>>();
-            eprintln!("Keys size: {}", std::mem::size_of_val(keys.as_slice()));
-
-            test::<R, _, FastIntHash>(&keys, PARAMS_FAST, &mut results);
-        }
-
-        // PACKED LONG STRING
-        {
-            let total_len = 10 * n + 50;
-            let mut rng = rng();
-            let mut string = vec![0; total_len];
-            rng.fill_bytes(&mut string);
-            eprintln!("String size: {total_len}");
-            let mut idx = 0;
-            let keys: Vec<&[u8; 50]> = (0..n)
-                .map(|_| {
-                    let slice = string[idx..idx + 50].as_array().unwrap();
-                    idx += 10;
-                    slice
-                })
-                .collect::<Vec<_>>();
-            eprintln!("Keys size: {}", std::mem::size_of_val(keys.as_slice()));
-
-            test::<R, _, FastIntHash>(&keys, PARAMS_FAST, &mut results);
-        }
-
-        // PACKED RANDOM STRING
-        {
-            let total_len = 10 * n + 50;
-            let mut rng = rng();
-            let mut string = vec![0; total_len];
-            rng.fill_bytes(&mut string);
-            eprintln!("String size: {total_len}");
-            let mut idx = 0;
-            let keys: Vec<&[u8]> = (0..n)
-                .map(|_| {
-                    let len = rng.random_range(10..=50);
-                    let slice = &string[idx..idx + len];
-                    idx += 10;
-                    slice
-                })
-                .collect::<Vec<_>>();
-            eprintln!("Keys size: {}", std::mem::size_of_val(keys.as_slice()));
-
-            test::<R, _, FastIntHash>(&keys, PARAMS_FAST, &mut results);
-        }
-
-        // STRING
-        {
-            let keys: Vec<Vec<u8>> = generate_string_keys(n);
-
-            test::<R, _, FastIntHash>(&keys, PARAMS_FAST, &mut results);
-            //TODO: either remove or fix:
-            //test::<R, _, Xxh3>(&keys, PARAMS_FAST, &mut results);
         }
     }
     write(&results, "data/string_queries.json");

@@ -5,11 +5,10 @@
 
 use epserde::prelude::*;
 use ptr_hash::{PtrHash, PtrHashParams};
-// FIXME: Change this serialized example from u64/Xxh3 to u32/Murmur32.
 
 /// XXH3 version since the default FxHash does not implement the epserde traits.
 type PtrHashXxh3 =
-    PtrHash<u64, ptr_hash::bucket_fn::Linear, Vec<u32>, ptr_hash::hash::Xxh3Int, Vec<u8>>;
+    PtrHash<u32, ptr_hash::bucket_fn::Linear, Vec<u32>, ptr_hash::hash::Xxh3Int, Vec<u8>>;
 
 fn main() {
     env_logger::init();
@@ -17,7 +16,7 @@ fn main() {
     // Generate some random keys.
     let n = 10_000_000;
     eprintln!("Generating keys..");
-    let keys = ptr_hash::util::generate_keys64(n);
+    let keys = ptr_hash::util::generate_keys32(n);
 
     // Build the datastructure.
     eprintln!("Building mphf..");
