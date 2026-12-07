@@ -29,6 +29,7 @@ use std::arch::x86_64::*;
 
 use crate::KeyT;
 use std::fmt::Debug;
+use fxhash::FxHasher32;
 
 /// The [`KeyHasher`] trait returns a 32 bit `Hash`. From this, two `u32` values are extracted.
 ///
@@ -61,9 +62,6 @@ pub trait KeyHasher<Key: KeyT>: Clone + Sync {
 
 // Aliases
 
-/// A slightly faster but weaker hash for sufficiently random integers. Uses [`fxhash::FxHasher32`].
-pub type FastIntHash = fxhash::FxHasher32;
-pub type FxHash = fxhash::FxHasher32;
 
 /// Type alias for xxhash (XXH3) hasher.
 ///
@@ -100,6 +98,12 @@ pub struct Xxh3Int;
 #[derive(Clone)]
 pub struct MurmurHashInt;
 
+#[cfg_attr(feature = "epserde", derive(epserde::prelude::Epserde))]
+#[derive(Clone)]
+pub struct FastIntHash;
+
+pub type FxHash = FastIntHash;
+
 
 /// MurmurHash3 32-bit hashing for `u32` keys.
 #[cfg_attr(feature = "epserde", derive(epserde::prelude::Epserde))]
@@ -131,6 +135,17 @@ macro_rules! int_hashers {
                     let low = r as u32;
                     let high = (r >> 32) as u32;
                     (low ^ high).wrapping_mul(C)
+                }
+            }
+
+            impl KeyHasher<$t> for FastIntHash {
+                type H = u32;
+                #[inline(always)]
+                fn hash(x: &$t, seed: u32) -> u32 {
+                    let mut hasher = FxHasher32::default();
+                    std::hash::Hasher::write_u32(&mut hasher, seed);
+                    std::hash::Hash::hash(x, &mut hasher);
+                    std::hash::Hasher::finish(&hasher) as u32
                 }
             }
 

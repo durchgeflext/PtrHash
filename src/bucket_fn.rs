@@ -163,7 +163,7 @@ impl BucketFn for Cubic {
     fn call(&self, x: u32) -> u32 {
         // x * x * (1 + x)/2
         let xsq = ((x as u64 * x as u64) >> 32) as u32;
-        ((xsq as u64 * ((x >> 1) | (1 << 63)) as u64) >> 32) as u32
+        ((xsq as u64 * ((x as u64 >> 1) | (1u64 << 63))) >> 32) as u32
     }
 }
 
@@ -178,7 +178,7 @@ impl BucketFn for CubicEps {
     fn call(&self, x: u32) -> u32 {
         // x * x * (1 + x)/2
         let xsq = ((x as u64 * x as u64) >> 32) as u32;
-        ((xsq as u64 * ((x >> 1) | (1 << 63)) as u64) >> 32) as u32 / 256 * 255 + x / 256
+        ((xsq as u64 * ((x as u64 >> 1) | (1u64 << 63))) >> 32) as u32 / 256 * 255 + x / 256
     }
 }
 
