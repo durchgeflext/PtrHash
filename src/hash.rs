@@ -30,6 +30,7 @@ use std::arch::x86_64::*;
 use crate::KeyT;
 use std::fmt::Debug;
 use fxhash::FxHasher32;
+use crate::util::rotl32;
 
 /// The [`KeyHasher`] trait returns a 32 bit `Hash`. From this, two `u32` values are extracted.
 ///
@@ -58,6 +59,8 @@ impl Hash for u32 {
 pub trait KeyHasher<Key: KeyT>: Clone + Sync {
     type H: Hash;
     fn hash(x: &Key, seed: u32) -> Self::H;
+    fn hash_batch_one_seed(x: [&Key; 8], seed: u32) -> [Self::H; 8];
+    fn hash_batch_seeds(x: [&Key; 8], seed: [&u32; 8]) -> [Self::H; 8];
 }
 
 // Aliases
@@ -125,6 +128,12 @@ macro_rules! int_hashers {
                 fn hash(x: &$t, seed: u32) -> u32 {
                     *x as u32 ^ seed
                 }
+                fn hash_batch_one_seed(x: [&$t; 8], seed: u32) -> [Self::H; 8] {
+                    todo!()
+                }
+                fn hash_batch_seeds(x: [&$t; 8], seed: [&u32; 8]) -> [Self::H; 8] {
+                    todo!()
+                }
             }
 
             impl KeyHasher<$t> for StrongerIntHash {
@@ -135,6 +144,12 @@ macro_rules! int_hashers {
                     let low = r as u32;
                     let high = (r >> 32) as u32;
                     (low ^ high).wrapping_mul(C)
+                }
+                fn hash_batch_one_seed(x: [&$t; 8], seed: u32) -> [Self::H; 8] {
+                    todo!()
+                }
+                fn hash_batch_seeds(x: [&$t; 8], seed: [&u32; 8]) -> [Self::H; 8] {
+                    todo!()
                 }
             }
 
@@ -147,6 +162,12 @@ macro_rules! int_hashers {
                     std::hash::Hash::hash(x, &mut hasher);
                     std::hash::Hasher::finish(&hasher) as u32
                 }
+                fn hash_batch_one_seed(x: [&$t; 8], seed: u32) -> [Self::H; 8] {
+                    todo!()
+                }
+                fn hash_batch_seeds(x: [&$t; 8], seed: [&u32; 8]) -> [Self::H; 8] {
+                    todo!()
+                }
             }
 
             impl KeyHasher<$t> for Xxh3Int {
@@ -155,6 +176,12 @@ macro_rules! int_hashers {
                 fn hash(x: &$t, seed: u32) -> u32 {
                     XxHash32::hash(&(*x as u32), seed)
                 }
+                fn hash_batch_one_seed(x: [&$t; 8], seed: u32) -> [Self::H; 8] {
+                    todo!()
+                }
+                fn hash_batch_seeds(x: [&$t; 8], seed: [&u32; 8]) -> [Self::H; 8] {
+                    todo!()
+                }
             }
 
             impl KeyHasher<$t> for MurmurHashInt {
@@ -162,6 +189,12 @@ macro_rules! int_hashers {
                 #[inline(always)]
                 fn hash(x: &$t, seed: u32) -> u32 {
                     Murmur32::hash(&(*x as u32), seed)
+                }
+                fn hash_batch_one_seed(x: [&$t; 8], seed: u32) -> [Self::H; 8] {
+                    todo!()
+                }
+                fn hash_batch_seeds(x: [&$t; 8], seed: [&u32; 8]) -> [Self::H; 8] {
+                    todo!()
                 }
             }
         )*
@@ -199,6 +232,23 @@ impl KeyHasher<u32> for Murmur32 {
 
         h1 ^ h1 >> 16
     }
+    fn hash_batch_one_seed(x: [&u32; 8], seed: u32) -> [Self::H; 8] {
+        Self::hash_batch_seeds(x, [&seed; 8])
+    }
+
+    #[cfg(target_feature = "avx2")]
+    fn hash_batch_seeds(x: [&u32; 8], seed: [&u32; 8]) -> [Self::H; 8] {
+        unsafe {simd_murmur_32(x, seed)}
+    }
+
+    #[cfg(not(target_feature = "avx2"))]
+    fn hash_batch_seeds(x: [&u32; 8], seed: [&u32; 8]) -> [Self::H; 8] {
+        let mut result = [0; 8];
+        for i in 0..8 {
+            result[i] = Self::hash(x[0], *seed[0]);
+        }
+        result
+    }
 }
 
 impl KeyHasher<u32> for XxHash32 {
@@ -227,20 +277,28 @@ impl KeyHasher<u32> for XxHash32 {
 
         h32 ^ (h32 >> 16)
     }
+
+    fn hash_batch_one_seed(x: [&u32; 8], seed: u32) -> [Self::H; 8] {
+        Self::hash_batch_seeds(x, [&seed; 8])
+    }
+    #[cfg(target_feature = "avx2")]
+    fn hash_batch_seeds(x: [&u32; 8], seed: [&u32; 8]) -> [Self::H; 8] {
+        unsafe {simd_xxhash_32(x, seed)}
+    }
+
+    #[cfg(not(target_feature = "avx2"))]
+    fn hash_batch_seeds(x: [&u32; 8], seed: [&u32; 8]) -> [Self::H; 8] {
+        let mut result = [0; 8];
+        for i in 0..8 {
+            result[i] = Self::hash(x[0], *seed[0]);
+        }
+        result
+    }
 }
 
-#[inline]
-pub fn rotl32(word : u32, shift: u32) -> u32 {
-    (word << shift) | (word >> (32 - shift))
-}
-
-#[inline]
-pub fn rotr32(word : u32, shift: u32) -> u32 {
-    (word >> shift) | (word << (32 - shift))
-}
 #[inline]
 #[target_feature(enable = "avx2")]
-pub unsafe fn simd_murmur_32(a : &[u32; 8], seed: u32) -> [u32; 8] { unsafe {
+pub unsafe fn simd_murmur_32(x: [&u32; 8], seed: [&u32; 8]) -> [u32; 8] { unsafe {
     let c1 : __m256i = _mm256_set1_epi32(0xcc9e2d51u32.cast_signed());
     let c2 : __m256i = _mm256_set1_epi32(0x1b873593);
     let c3 : __m256i = _mm256_set1_epi32(0xe6546b64u32.cast_signed());
@@ -248,8 +306,8 @@ pub unsafe fn simd_murmur_32(a : &[u32; 8], seed: u32) -> [u32; 8] { unsafe {
     let c5 : __m256i = _mm256_set1_epi32(0xc2b2ae35u32.cast_signed());
     let five : __m256i = _mm256_set1_epi32(5);
 
-    let mut k1 : __m256i = _mm256_loadu_si256(a.as_ptr() as *const __m256i);
-    let mut h1 : __m256i = _mm256_set1_epi32(seed.cast_signed());
+    let mut k1 : __m256i = _mm256_loadu_si256(x.as_ptr() as *const __m256i);
+    let mut h1 : __m256i = _mm256_loadu_si256(seed.as_ptr() as *const __m256i);
 
     //TODO: Check if multiplication breaks because of the signed integers inside __m256i
     //TODO: Does rust also break when multiplication overflows?
@@ -273,15 +331,15 @@ pub unsafe fn simd_murmur_32(a : &[u32; 8], seed: u32) -> [u32; 8] { unsafe {
 
 #[inline]
 #[target_feature(enable = "avx2")]
-pub unsafe fn simd_xxhash_32(a : &[u32; 8], seed : u32) -> [u32; 8] { unsafe {
+pub unsafe fn simd_xxhash_32(x: [&u32; 8], seed : [&u32; 8]) -> [u32; 8] { unsafe {
 
     let xxh2 : __m256i = _mm256_set1_epi32(0x85EBCA77u32.cast_signed());
     let xxh3 : __m256i = _mm256_set1_epi32(0xC2B2AE3Du32.cast_signed());
     let xxh4 : __m256i = _mm256_set1_epi32(0x27D4EB2F);
     let xxh5 : __m256i = _mm256_set1_epi32(0x165667B1);
 
-    let mut h : __m256i = _mm256_set1_epi32(seed.cast_signed());
-    let mut k : __m256i = _mm256_loadu_si256(a.as_ptr() as *const __m256i);
+    let mut k : __m256i = _mm256_loadu_si256(x.as_ptr() as *const __m256i);
+    let mut h : __m256i = _mm256_loadu_si256(seed.as_ptr() as *const __m256i);
 
     h = _mm256_add_epi32(h, xxh5);
     // Process 4

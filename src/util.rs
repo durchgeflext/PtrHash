@@ -12,6 +12,16 @@ pub(crate) fn mul_high32(a: u32, b: u32) -> u32 {
     ((a as u64 * b as u64) >> 32) as u32
 }
 
+#[inline]
+pub fn rotl32(word : u32, shift: u32) -> u32 {
+    (word << shift) | (word >> (32 - shift))
+}
+
+#[inline]
+pub fn rotr32(word : u32, shift: u32) -> u32 {
+    (word >> shift) | (word << (32 - shift))
+}
+
 thread_local! {
     /// TODO: Use trace! instead.
     static LOG: std::cell::Cell<bool> = std::cell::Cell::new(true);
