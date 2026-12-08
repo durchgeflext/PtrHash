@@ -162,7 +162,7 @@ pub struct Cubic;
 impl BucketFn for Cubic {
     fn call(&self, x: u32) -> u32 {
         // x * x * (1 + x)/2
-        mul_high32(mul_high32(x, x), (x >> 1) | (1 << 63))
+        mul_high32(mul_high32(x, x), (x >> 1) | (1 << 31))
     }
 }
 
@@ -176,7 +176,7 @@ pub struct CubicEps;
 impl BucketFn for CubicEps {
     fn call(&self, x: u32) -> u32 {
         // x * x * (1 + x)/2
-        mul_high32(mul_high32(x, x), (x >> 1) | (1 << 63)) / 256 * 255 + x / 256
+        mul_high32(mul_high32(x, x), (x >> 1) | (1 << 31)) / 256 * 255 + x / 256
     }
 }
 

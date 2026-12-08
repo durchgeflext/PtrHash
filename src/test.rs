@@ -43,6 +43,22 @@ fn construct_random() {
             assert!(!done[idx]);
             done.set(idx, true);
         }
+
+        let ptr_hash = DefaultPtrHash::<MurmurHashInt,_>::new(&keys, PtrHashParams::default());
+        let mut done = bitvec![0;n];
+        for key in &keys {
+            let idx = ptr_hash.index(key);
+            assert!(!done[idx]);
+            done.set(idx, true);
+        }
+
+        let ptr_hash = DefaultPtrHash::<XxHash32,_>::new(&keys, PtrHashParams::default());
+        let mut done = bitvec![0;n];
+        for key in &keys {
+            let idx = ptr_hash.index(key);
+            assert!(!done[idx]);
+            done.set(idx, true);
+        }
     }
 }
 
