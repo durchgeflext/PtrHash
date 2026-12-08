@@ -8,8 +8,8 @@ use rand::{RngExt, rng};
 use rayon::prelude::*;
 use rdst::RadixSort;
 
-pub(crate) fn mul_high(a: u64, b: u64) -> u64 {
-    ((a as u128 * b as u128) >> 64) as u64
+pub(crate) fn mul_high32(a: u32, b: u32) -> u32 {
+    ((a as u64 * b as u64) >> 32) as u32
 }
 
 thread_local! {

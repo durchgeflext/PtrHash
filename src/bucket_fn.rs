@@ -7,7 +7,7 @@
 
 use mem_dbg::MemSize;
 
-use crate::util::mul_high;
+use crate::util::{mul_high32};
 use std::fmt::Debug;
 
 pub trait BucketFn: Clone + Copy + Sync + Debug {
@@ -92,16 +92,16 @@ impl BucketFn for Skewed {
         let gamma = self.gamma_f;
         self.b = b;
         let as_u32 = |x: f64| (x * u32::MAX as f64) as u32;
-        self.slope1 = ((as_u32(gamma / beta) as u64 * self.b as u64) >> 32) as u32;
-        self.slope2 = ((as_u32((1. - gamma) / (1. - beta) / 8.) as u64 * (self.b << 3) as u64) >> 32) as u32;
-        self.neg_offset = ((as_u32((beta - gamma) / (1. - beta) / 8.) as u64 * (self.b << 3) as u64) >> 32) as u32;
+        self.slope1 = mul_high32(as_u32(gamma / beta), self.b);
+        self.slope2 = mul_high32(as_u32((1. - gamma) / (1. - beta) / 8.), self.b << 3);
+        self.neg_offset = mul_high32(as_u32((beta - gamma) / (1. - beta) / 8.), self.b << 3);
         self.beta = as_u32(beta);
     }
     fn call(&self, x: u32) -> u32 {
         // NOTE: There is a lot of MOV/CMOV going on here.
         let is_large = x >= self.beta;
         let slope = if is_large { self.slope2 } else { self.slope1 };
-        ((x as u64 * slope as u64) >> 32) as u32 - is_large as u32 * self.neg_offset
+        mul_high32(x, slope) - is_large as u32 * self.neg_offset
     }
 }
 
@@ -135,7 +135,7 @@ pub struct Square;
 
 impl BucketFn for Square {
     fn call(&self, x: u32) -> u32 {
-        ((x as u64 * x as u64) >> 32) as u32
+        mul_high32(x, x)
     }
 }
 
@@ -148,7 +148,7 @@ pub struct SquareEps;
 
 impl BucketFn for SquareEps {
     fn call(&self, x: u32) -> u32 {
-        ((x as u64 * x as u64) >> 32) as u32 / 256 * 255 + x / 256
+        mul_high32(x, x) / 256 * 255 + x / 256
     }
 }
 
@@ -162,8 +162,7 @@ pub struct Cubic;
 impl BucketFn for Cubic {
     fn call(&self, x: u32) -> u32 {
         // x * x * (1 + x)/2
-        let xsq = ((x as u64 * x as u64) >> 32) as u32;
-        ((xsq as u64 * ((x as u64 >> 1) | (1u64 << 63))) >> 32) as u32
+        mul_high32(mul_high32(x, x), (x >> 1) | (1 << 63))
     }
 }
 
@@ -177,8 +176,7 @@ pub struct CubicEps;
 impl BucketFn for CubicEps {
     fn call(&self, x: u32) -> u32 {
         // x * x * (1 + x)/2
-        let xsq = ((x as u64 * x as u64) >> 32) as u32;
-        ((xsq as u64 * ((x as u64 >> 1) | (1u64 << 63))) >> 32) as u32 / 256 * 255 + x / 256
+        mul_high32(mul_high32(x, x), (x >> 1) | (1 << 63)) / 256 * 255 + x / 256
     }
 }
 

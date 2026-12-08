@@ -5,7 +5,7 @@ use mem_dbg::MemSize;
 
 use crate::{
     hash::{self},
-    util::mul_high,
+    util::mul_high32,
 };
 
 pub trait Reduce: Copy + Sync + std::fmt::Debug {
@@ -35,8 +35,7 @@ impl Reduce for FastReduce {
         Self { d: d as u32 }
     }
     fn reduce(self, h: u32) -> usize {
-
-        ((self.d as u64 * h as u64) >> 32) as usize
+        mul_high32(self.d, h) as usize
     }
     fn reduce_with_remainder(self, h: u32) -> (usize, u32) {
         let r = self.d as u64 * h as u64;
@@ -63,6 +62,6 @@ impl Reduce for MulReduce {
         }
     }
     fn reduce(self, h: u32) -> usize {
-        (((hash::C as u64 * h as u64) >> 32) as u32 & self.mask) as usize
+        (mul_high32(hash::C, h) & self.mask) as usize
     }
 }
